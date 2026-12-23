@@ -40,6 +40,29 @@ final class Packets {
 		return out.toByteArray();
 	}
 
+	/**
+	 * Gruende auf ihrem eigenen Kanal, passend zu ServerRules.Reasons:
+	 *
+	 * <pre>
+	 *   VarInt   Fassung (1)
+	 *   VarInt   Zahl der Eintraege
+	 *   je Eintrag: String Mod-ID, String Grund
+	 * </pre>
+	 *
+	 * Nicht im Paket oben: Ein aelteres LumiLib trennt die Verbindung, wenn
+	 * darin mehr steht, als es lesen kann.
+	 */
+	static byte[] reasons(Map<String, String> reasons) {
+		ByteArrayOutputStream out = new ByteArrayOutputStream(8 + reasons.size() * 60);
+		writeVarInt(out, PROTOCOL);
+		writeVarInt(out, reasons.size());
+		for (Map.Entry<String, String> e : reasons.entrySet()) {
+			writeString(out, e.getKey());
+			writeString(out, e.getValue());
+		}
+		return out.toByteArray();
+	}
+
 	/** Minecrafts VarInt: 7 Bit pro Byte, hoechstes Bit = es folgt noch eins. */
 	private static void writeVarInt(ByteArrayOutputStream out, int value) {
 		while ((value & ~0x7F) != 0) {

@@ -27,8 +27,20 @@ IP Address Hider is intentionally **not** controllable. It protects the player's
 |---|---|
 | `/lumimod list` | everyone |
 | `/lumimod enable <mod>` | `lumimod.admin` |
-| `/lumimod disable <mod>` | `lumimod.admin` |
+| `/lumimod disable <mod> [reason]` | `lumimod.admin` |
+| `/lumimod reason <mod> [reason]` | `lumimod.admin` |
 | `/lumimod reload` | `lumimod.admin` |
+
+## Reasons
+
+You can tell players why a mod is off, in up to 60 characters. They see it in the notice when they join (LumiLib 2.4.0-beta.4 or newer; older versions show the notice without it).
+
+```
+/lumimod disable shadowtweaks Shadows show players behind walls
+/lumimod reason shadowtweaks Shadows show players behind walls
+```
+
+`/lumimod reason <mod>` without text removes the reason. In `config.yml` they are under `reasons`, and LumiLibControl has a text field for them.
 
 ## Permissions
 

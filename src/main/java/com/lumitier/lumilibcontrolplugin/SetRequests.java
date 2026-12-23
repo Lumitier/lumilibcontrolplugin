@@ -22,6 +22,8 @@ import java.util.Locale;
  *   VarInt   Fassung (1)
  *   String   Mod-ID (VarInt-Laenge, dann UTF-8)
  *   Boolean  erlauben?
+ *   String   Grund - fehlt bei aelteren Fassungen und beim blossen
+ *            Umschalten, dann bleibt der bisherige stehen
  * </pre>
  */
 final class SetRequests implements PluginMessageListener {
@@ -66,9 +68,17 @@ final class SetRequests implements PluginMessageListener {
 			this.plugin.send(player);
 			return;
 		}
-		if (this.plugin.rules().set(req.id(), req.allow())) {
+		boolean reason = req.reason() != null && this.plugin.rules().setReason(req.id(), req.reason());
+		boolean state = this.plugin.rules().set(req.id(), req.allow());
+		if (state) {
 			this.plugin.getLogger().info(player.getName() + " " + (req.allow() ? "enabled " : "disabled ")
 				+ req.id() + " (from the LumiLibControl menu)");
+		}
+		if (reason) {
+			this.plugin.getLogger().info(player.getName() + " changed the reason for " + req.id()
+				+ " to: " + this.plugin.rules().reason(req.id()));
+		}
+		if (state || reason) {
 			this.plugin.broadcast();
 		} else {
 			// Nichts geaendert - trotzdem den Stand zurueck, falls das Menue
@@ -77,7 +87,7 @@ final class SetRequests implements PluginMessageListener {
 		}
 	}
 
-	private record Request(String id, boolean allow) {}
+	private record Request(String id, boolean allow, String reason) {}
 
 	/** Liest die Anfrage - und wirft dabei nie. Kaputt heisst: null. */
 	private static Request parse(byte[] data) {
@@ -92,8 +102,16 @@ final class SetRequests implements PluginMessageListener {
 			}
 			String id = new String(data, pos[0], len, StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
 			pos[0] += len;
-			boolean allow = data[pos[0]] != 0;
-			return new Request(id, allow);
+			boolean allow = data[pos[0]++] != 0;
+			String reason = null;
+			if (pos[0] < data.length) {
+				int n = readVarInt(data, pos);
+				if (n < 0 || n > Rules.MAX_REASON * 3 || pos[0] + n > data.length) {
+					return null;
+				}
+				reason = new String(data, pos[0], n, StandardCharsets.UTF_8);
+			}
+			return new Request(id, allow, reason);
 		} catch (RuntimeException e) {
 			return null;
 		}

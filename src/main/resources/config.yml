@@ -15,3 +15,11 @@ mods:
   perpetualsnow: true
   itemdroptweaks: true
   xporbtweaks: true
+
+# Why a mod is switched off. Players see it in the notice when they join.
+# Optional, up to 60 characters. In game: /lumimod disable <mod> <reason>
+#
+# Example:
+#   reasons:
+#     shadowtweaks: "Shadows show players behind walls"
+reasons: {}

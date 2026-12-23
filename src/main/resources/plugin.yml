@@ -9,7 +9,7 @@ website: https://github.com/Lumitier/lumilibcontrolplugin
 commands:
   lumimod:
     description: Switch Lumitier's client mods on or off on this server.
-    usage: /lumimod <list|enable|disable|reload> [mod]
+    usage: /lumimod <list|enable|disable|reason|reload> [mod] [reason]
 
 permissions:
   lumimod.admin:

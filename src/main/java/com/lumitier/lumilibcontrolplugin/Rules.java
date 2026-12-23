@@ -38,8 +38,13 @@ public final class Rules {
 	/** LumiLib nimmt hoechstens so viele Eintraege an. */
 	public static final int MAX = 64;
 
+	/** Ein paar Woerter: So passt der Grund immer ganz in die Meldung. */
+	public static final int MAX_REASON = 60;
+
 	private final LumiLibControlPlugin plugin;
 	private final Map<String, Boolean> mods = new LinkedHashMap<>();
+	/** Mod-ID zu Grund. Nur Mods mit Grund stehen drin. */
+	private final Map<String, String> reasons = new LinkedHashMap<>();
 
 	public Rules(LumiLibControlPlugin plugin) {
 		this.plugin = plugin;
@@ -50,6 +55,7 @@ public final class Rules {
 		this.plugin.reloadConfig();
 		FileConfiguration cfg = this.plugin.getConfig();
 		this.mods.clear();
+		this.reasons.clear();
 
 		ConfigurationSection section = cfg.getConfigurationSection("mods");
 		if (section != null) {
@@ -67,6 +73,17 @@ public final class Rules {
 			}
 		}
 
+		ConfigurationSection why = cfg.getConfigurationSection("reasons");
+		if (why != null) {
+			for (String key : why.getKeys(false)) {
+				String id = key.toLowerCase(Locale.ROOT);
+				String reason = clean(why.getString(key));
+				if (this.mods.containsKey(id) && !reason.isEmpty()) {
+					this.reasons.put(id, reason);
+				}
+			}
+		}
+
 		boolean added = false;
 		for (String id : KNOWN) {
 			if (!this.mods.containsKey(id)) {
@@ -81,11 +98,28 @@ public final class Rules {
 
 	public void save() {
 		FileConfiguration cfg = this.plugin.getConfig();
-		cfg.set("mods", null);
-		for (Map.Entry<String, Boolean> e : this.mods.entrySet()) {
-			cfg.set("mods." + e.getKey(), e.getValue());
-		}
+		fill(cfg, "mods", this.mods);
+		fill(cfg, "reasons", this.reasons);
 		this.plugin.saveConfig();
+	}
+
+	/**
+	 * Den Abschnitt nicht loeschen, nur leeren: Mit ihm waere auch die
+	 * Erklaerung darueber aus der Datei verschwunden.
+	 */
+	private static void fill(FileConfiguration cfg, String name, Map<String, ?> values) {
+		ConfigurationSection section = cfg.getConfigurationSection(name);
+		if (section == null) {
+			section = cfg.createSection(name);
+		}
+		for (String key : section.getKeys(false)) {
+			if (!values.containsKey(key)) {
+				section.set(key, null);
+			}
+		}
+		for (Map.Entry<String, ?> e : values.entrySet()) {
+			section.set(e.getKey(), e.getValue());
+		}
 	}
 
 	public boolean known(String id) {
@@ -101,6 +135,55 @@ public final class Rules {
 		this.mods.put(id, allowed);
 		save();
 		return true;
+	}
+
+	/** Grund, warum diese Mod aus ist, oder "". */
+	public String reason(String id) {
+		return this.reasons.getOrDefault(id, "");
+	}
+
+	/**
+	 * Grund setzen, leer loescht ihn. Er bleibt stehen, wenn die Mod wieder
+	 * erlaubt wird - beim naechsten Abschalten gilt er gleich wieder.
+	 *
+	 * @return true, wenn sich etwas geaendert hat
+	 */
+	public boolean setReason(String id, String reason) {
+		String next = clean(reason);
+		if (!this.mods.containsKey(id) || next.equals(reason(id))) {
+			return false;
+		}
+		if (next.isEmpty()) {
+			this.reasons.remove(id);
+		} else {
+			this.reasons.put(id, next);
+		}
+		save();
+		return true;
+	}
+
+	/** Gruende der Mods, die gerade aus sind - das, was die Spieler sehen. */
+	public Map<String, String> activeReasons() {
+		Map<String, String> out = new LinkedHashMap<>();
+		for (Map.Entry<String, String> e : this.reasons.entrySet()) {
+			if (Boolean.FALSE.equals(this.mods.get(e.getKey()))) {
+				out.put(e.getKey(), e.getValue());
+			}
+		}
+		return out;
+	}
+
+	/** Keine Farbcodes, keine Umbrueche, nicht zu lang. */
+	static String clean(String s) {
+		if (s == null) {
+			return "";
+		}
+		String t = s.replaceAll("\u00a7.?", "").replaceAll("\\p{Cntrl}+", " ").trim();
+		if (t.length() > MAX_REASON) {
+			int end = Character.isHighSurrogate(t.charAt(MAX_REASON - 1)) ? MAX_REASON - 1 : MAX_REASON;
+			t = t.substring(0, end).trim();
+		}
+		return t;
 	}
 
 	public Map<String, Boolean> all() {

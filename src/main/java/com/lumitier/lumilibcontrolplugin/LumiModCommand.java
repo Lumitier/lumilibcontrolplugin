@@ -7,12 +7,14 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * /lumimod list | enable &lt;mod&gt; | disable &lt;mod&gt; | reload
+ * /lumimod list | enable &lt;mod&gt; | disable &lt;mod&gt; [reason]
+ * | reason &lt;mod&gt; [reason] | reload
  *
  * Geht in der Server-Konsole und fuer Spieler mit lumimod.admin - das haben
  * OPs von selbst, und LuckPerms kann es jedem geben. LuckPerms braucht dafuer
@@ -29,7 +31,7 @@ public final class LumiModCommand implements TabExecutor {
 	private static final Component NO_PERMISSION = Component.text(
 		"You don't have permission to change the mods on this server.", NamedTextColor.RED);
 
-	private static final List<String> SUBCOMMANDS = List.of("list", "enable", "disable", "reload");
+	private static final List<String> SUBCOMMANDS = List.of("list", "enable", "disable", "reason", "reload");
 
 	private final LumiLibControlPlugin plugin;
 
@@ -63,7 +65,7 @@ public final class LumiModCommand implements TabExecutor {
 					NamedTextColor.GREEN));
 				list(sender);
 			}
-			case "enable", "disable" -> {
+			case "enable", "disable", "reason" -> {
 				if (args.length < 2) {
 					usage(sender, label);
 					return true;
@@ -74,13 +76,36 @@ public final class LumiModCommand implements TabExecutor {
 						+ ". Known: " + String.join(", ", this.plugin.rules().ids()), NamedTextColor.RED));
 					return true;
 				}
+				// Alles nach der Mod ist der Grund, mit Leerzeichen.
+				String reason = String.join(" ", Arrays.asList(args).subList(2, args.length));
+				if (!sub.equals("enable") && reason.trim().length() > Rules.MAX_REASON) {
+					sender.sendMessage(Component.text("The reason is too long: " + reason.trim().length()
+						+ " characters, " + Rules.MAX_REASON + " is the limit.", NamedTextColor.RED));
+					return true;
+				}
+				if (sub.equals("reason")) {
+					if (this.plugin.rules().setReason(id, reason)) {
+						this.plugin.broadcast();
+					}
+					String now = this.plugin.rules().reason(id);
+					sender.sendMessage(Component.text(now.isEmpty() ? id + " has no reason now."
+						: "Reason for " + id + ": " + now, NamedTextColor.GREEN));
+					return true;
+				}
 				boolean allow = sub.equals("enable");
-				if (this.plugin.rules().set(id, allow)) {
+				// Ohne Grund bleibt der bisherige stehen.
+				boolean why = !allow && !reason.isBlank() && this.plugin.rules().setReason(id, reason);
+				boolean state = this.plugin.rules().set(id, allow);
+				if (state || why) {
 					this.plugin.broadcast();
+				}
+				if (state) {
 					this.plugin.getLogger().info(sender.getName() + " " + (allow ? "enabled " : "disabled ") + id);
 				}
 				sender.sendMessage(Component.text(id + " is now " + (allow ? "allowed" : "disabled")
-					+ " on this server.", allow ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
+					+ " on this server." + (allow || this.plugin.rules().reason(id).isEmpty() ? ""
+						: " Reason: " + this.plugin.rules().reason(id)),
+					allow ? NamedTextColor.GREEN : NamedTextColor.YELLOW));
 			}
 			default -> usage(sender, label);
 		}
@@ -93,12 +118,14 @@ public final class LumiModCommand implements TabExecutor {
 			boolean on = e.getValue();
 			sender.sendMessage(Component.text(" " + e.getKey() + ": ", NamedTextColor.GRAY)
 				.append(Component.text(on ? "allowed" : "disabled",
-					on ? NamedTextColor.GREEN : NamedTextColor.RED)));
+					on ? NamedTextColor.GREEN : NamedTextColor.RED))
+				.append(Component.text(on || this.plugin.rules().reason(e.getKey()).isEmpty() ? ""
+					: " (" + this.plugin.rules().reason(e.getKey()) + ")", NamedTextColor.GRAY)));
 		}
 	}
 
 	private static void usage(CommandSender sender, String label) {
-		sender.sendMessage(Component.text("/" + label + " <list|enable|disable|reload> [mod]",
+		sender.sendMessage(Component.text("/" + label + " <list|enable|disable|reason|reload> [mod] [reason]",
 			NamedTextColor.GRAY));
 	}
 
@@ -114,7 +141,7 @@ public final class LumiModCommand implements TabExecutor {
 			}
 		} else if (args.length == 2 && sender.hasPermission(PERMISSION)) {
 			String sub = args[0].toLowerCase(Locale.ROOT);
-			if (sub.equals("enable") || sub.equals("disable")) {
+			if (sub.equals("enable") || sub.equals("disable") || sub.equals("reason")) {
 				for (String id : this.plugin.rules().ids()) {
 					if (id.startsWith(args[1].toLowerCase(Locale.ROOT))) {
 						out.add(id);

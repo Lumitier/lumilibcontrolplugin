@@ -30,6 +30,9 @@ public final class LumiLibControlPlugin extends JavaPlugin implements Listener {
 	/** Muss mit ServerRules.CHANNEL in LumiLib uebereinstimmen. */
 	public static final String CHANNEL = "lumilib:control";
 
+	/** Gruende. Den Kanal kennt LumiLib ab 2.4.0-beta.4. */
+	public static final String REASONS_CHANNEL = "lumilib:reasons";
+
 	/**
 	 * Gegenrichtung: Das Menue in LumiLibControl schickt hierauf eine
 	 * Aenderung. Muss mit LumiLibControl uebereinstimmen.
@@ -55,6 +58,7 @@ public final class LumiLibControlPlugin extends JavaPlugin implements Listener {
 		this.rules.load();
 
 		getServer().getMessenger().registerOutgoingPluginChannel(this, CHANNEL);
+		getServer().getMessenger().registerOutgoingPluginChannel(this, REASONS_CHANNEL);
 		getServer().getMessenger().registerIncomingPluginChannel(this, SET_CHANNEL,
 			new SetRequests(this));
 		getServer().getPluginManager().registerEvents(this, this);
@@ -131,6 +135,11 @@ public final class LumiLibControlPlugin extends JavaPlugin implements Listener {
 		}
 		boolean admin = player.hasPermission(LumiModCommand.PERMISSION);
 		this.sentAdmin.put(player.getUniqueId(), admin);
+		// Zuerst die Gruende: Die Regeln loesen die Meldung aus, und die soll
+		// sie schon kennen.
+		if (player.getListeningPluginChannels().contains(REASONS_CHANNEL)) {
+			player.sendPluginMessage(this, REASONS_CHANNEL, Packets.reasons(this.rules.activeReasons()));
+		}
 		player.sendPluginMessage(this, CHANNEL, Packets.rules(admin, this.rules.all()));
 	}
 
